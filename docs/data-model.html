@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance Data Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical reference for the people building and running the app
+   IDEA an engineering schema plate: every table drawn to its real column list, joined by crow's-foot lines
+   PICTURE the full entity-relationship diagram, organisation and its ownership lines in vermilion
+   COLOUR white ground, black ink, vermilion #ff4a1c for the tenant root; night vermilion on #120d0b
+   TYPE Sofia Sans Condensed 800 for titles and table names + Instrument Sans
+   LAYOUT title and one-line summary across the top, diagram full width beneath (scrolls sideways on narrow screens), then notation, rules and deletion in columns */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111111,#f3ece8);--mut:light-dark(#5d5d5d,#b3a8a2);--card:light-dark(#ffffff,#1c1512);--rule:light-dark(#dddddd,#3a2f2a);--acc:#ff4a1c;--tint:light-dark(#fff1ec,#2a1610)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:26px;margin-bottom:12px}
+.lede{max-width:68ch;margin:12px 0 0;font-size:17px}
+.lede b{color:var(--acc)}
+.top{border-bottom:1px solid var(--rule)}
+.scroll{overflow-x:auto}
+figure{margin:0}
+.diagram{padding-top:24px;padding-bottom:8px}
+.er{display:block;max-width:none}
+.er text{font-family:"Instrument Sans",system-ui,sans-serif;font-size:12.5px}
+.er .hd{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;font-size:16px;fill:var(--bg)}
+.er .nm{fill:var(--ink)}
+.er .pk{font-weight:600}
+.er .ty{fill:var(--mut)}
+.er .fk{fill:var(--ink)}
+.er .soft{fill:var(--mut);font-style:italic}
+.er .lbl{font-size:12px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.er .lbl.a{fill:var(--acc)}
+figcaption{font-size:14px;color:var(--mut);margin-top:10px;max-width:90ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(24px,4vw,48px);align-items:start}
+.legend{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.legend li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center}
+.legend svg{width:72px;height:22px;color:var(--ink);overflow:visible}
+.pill{display:inline-block;background:var(--acc);color:#fff;font-size:12px;font-weight:600;border-radius:9px;padding:0 7px;line-height:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+code{font-size:.92em;overflow-wrap:anywhere}
+ul.del{margin:0;padding-left:1.1em}
+ul.del li{margin-bottom:8px}
+.src{font-size:14px;color:var(--mut);border-top:1px solid var(--rule)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mut)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Attendance tracker data model</h1>
+  <p class="lede">Nine SQLite tables. Every record belongs to one <b>organisation</b>, which keeps each school's data separate; only the platform owner sits outside. Attendance hangs off a dated <em>session</em> of a weekly <em>class</em>, and students join classes through <em>enrolment</em>.</p>
+</div></header>
+
+<section class="band diagram"><div class="wrap">
+  <figure>
+    <div class="scroll"><svg id="er" class="er" role="img" aria-label="Entity-relationship diagram: organisation owns users, students, classes and the audit log; classes have enrolments and sessions; sessions have attendance records linked to students and to the user who recorded them."></svg></div>
+    <figcaption>Each box lists the table's real columns. A line runs from the parent table (bars) to the child table (crow's foot) and ends at the child's foreign-key column where there's room. Dashed lines are optional links: the foreign key may be empty.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+  <div>
+    <h2>Reading the diagram</h2>
+    <ul class="legend" id="legend"></ul>
+  </div>
+  <div>
+    <h2>What deletes with what</h2>
+    <ul class="del">
+      <li><b>Class:</b> its enrolments and sessions go with it, and each session takes its attendance.</li>
+      <li><b>Student data (GDPR erasure):</b> removes their attendance, including unmatched QR check-ins made with their email, then their enrolments, then the student. The audit log keeps only a count.</li>
+      <li><b>Organisation</b> (<code>flask delete-organisation</code>): removes attendance, sessions, enrolments, classes, students, audit log and users, then the organisation.</li>
+      <li><b>Users</b> are deactivated rather than deleted, so attendance and audit rows that point at them stay valid.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Rules the database enforces</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Table</th><th>Rule</th><th>What it means</th></tr></thead>
+    <tbody id="rules"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2>Times and time zones</h2>
+    <p><code>session.starts_at</code> is stored in UTC, so daylight-saving changes can't shift a session. <code>session.date</code> and <code>class.start_time</code> are local to <code>organisation.time_zone</code>, and pages convert back to local time for display.</p>
+  </div>
+  <div>
+    <h2>Outside the database</h2>
+    <p>The <code>/hooks/signup</code> webhook writes nothing here; its <code>CB-YYYYMMDD-NNNN</code> counter lives in memory. Alembic's <code>alembic_version</code> table only records the current migration.</p>
+  </div>
+</div></section>
+
+<footer class="band src"><div class="wrap">Drawn from <code>app/models.py</code> and the migrations <code>2ebecc0f9713</code> (initial schema) and <code>7c3e1a9d4b52</code> (adds <code>student.nationality</code>), as of 25 November 2026.</div></footer>
+
+<script>
+{
+const W=1240,H=730,BW=260,HD=30,PAD=4,RH=21;
+const T={
+  po:{t:'platform_owner',x:20,y:50,r:[['id','PK','pk'],['name','text'],['email','unique'],['password_hash','argon2 hash'],['must_change_password','bool']]},
+  org:{t:'organisation',x:330,y:50,a:1,r:[['id','PK','pk'],['name','text'],['time_zone','IANA zone'],['privacy_contact_email','text'],['active','bool'],['created_at','datetime']]},
+  user:{t:'user',x:330,y:290,r:[['id','PK','pk'],['organisation_id','→ organisation','fk'],['name','text'],['email','unique, platform-wide'],['password_hash','argon2 hash'],['role','admin | tutor'],['active','bool'],['must_change_password','bool'],['created_at','datetime']]},
+  audit:{t:'audit_log',x:20,y:290,r:[['id','PK','pk'],['organisation_id','→ organisation','fk'],['user_id','→ user?','fk'],['platform_owner_id','→ platform_owner?','fk'],['action','text'],['class_id','id, no FK','soft'],['session_id','id, no FK','soft'],['attendance_id','id, no FK','soft'],['before','JSON text'],['after','JSON text'],['timestamp','datetime']]},
+  cls:{t:'class',x:640,y:50,r:[['id','PK','pk'],['organisation_id','→ organisation','fk'],['tutor_id','→ user','fk'],['name','text'],['description','text'],['weekday','0–6, Mon = 0'],['start_time','local time'],['duration_minutes','int, 60'],['first_date','date'],['ended_on','date?'],['late_after_minutes','int, 10'],['qr_checkin_enabled','bool'],['checkin_opens_before_minutes','int, 15'],['checkin_closes_after_minutes','int, 30'],['created_at','datetime']]},
+  sess:{t:'session',x:640,y:470,r:[['id','PK','pk'],['class_id','→ class','fk'],['date','local date'],['starts_at','UTC datetime'],['status','scheduled | cancelled'],['qr_token','unique']]},
+  stu:{t:'student',x:950,y:50,r:[['id','PK','pk'],['organisation_id','→ organisation','fk'],['name','text'],['email','unique per org'],['nationality','text ≤ 100','new'],['created_at','datetime']]},
+  enr:{t:'enrolment',x:950,y:290,r:[['id','PK','pk'],['class_id','→ class','fk'],['student_id','→ student','fk']]},
+  att:{t:'attendance',x:950,y:470,r:[['id','PK','pk'],['session_id','→ session','fk'],['student_id','→ student?','fk'],['submitted_name','text?'],['submitted_email','text?'],['status','present | late | absent'],['source','tutor | self'],['enrolled','bool'],['recorded_by_user_id','→ user?','fk'],['recorded_at','datetime']]}
+};
+const h=t=>HD+PAD*2+RH*t.r.length, B=t=>t.y+h(t), R=t=>t.x+BW, ry=(t,i)=>t.y+HD+PAD+RH*i+RH/2;
+const {po,org,user,audit,cls,sess,stu,enr,att}=T;
+// [points, parent end ('one' | 'opt'), accent, label, label x, label y, anchor]
+const E=[
+  [[[460,B(org)],[460,user.y]],'one',1,'employs',468,258,'start'],
+  [[[530,org.y],[530,26],[1080,26],[1080,stu.y]],'one',1,'registers',805,30,'middle'],
+  [[[R(org),ry(cls,1)],[cls.x,ry(cls,1)]],'one',1],
+  [[[org.x,190],[305,190],[305,ry(audit,1)],[R(audit),ry(audit,1)]],'one',1,'logs',305,270,'middle'],
+  [[[R(user),330],[615,330],[615,ry(cls,2)],[cls.x,ry(cls,2)]],'one',0,'teaches',615,240,'middle'],
+  [[[R(cls),ry(enr,1)],[enr.x,ry(enr,1)]],'one',0],
+  [[[1080,B(stu)],[1080,enr.y]],'one',0,'enrolled via',1088,258,'start'],
+  [[[770,B(cls)],[770,sess.y]],'one',0,'repeats weekly as',778,442,'start'],
+  [[[R(sess),ry(att,1)],[att.x,ry(att,1)]],'one',0],
+  [[[R(stu),130],[1226,130],[1226,ry(att,2)],[R(att),ry(att,2)]],'opt',0,'attends',1220,445,'end'],
+  [[[500,B(user)],[500,ry(att,8)],[att.x,ry(att,8)]],'opt',0,'recorded by',725,ry(att,8)+4,'middle'],
+  [[[user.x,ry(audit,2)],[R(audit),ry(audit,2)]],'opt',0],
+  [[[150,B(po)],[150,audit.y]],'opt',0,'acted as',158,258,'start']
+];
+const mk=(id,col,body)=>`<marker id="${id}" viewBox="0 0 16 16" refX="16" refY="8" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><g fill="none" stroke="${col}" stroke-width="1.5">${body}</g></marker>`;
+const MANY='<path d="M4 8L16 1M4 8L16 8M4 8L16 15"/>',ONE='<path d="M7 2V14M11 2V14"/>',OPT='<circle cx="5" cy="8" r="3.5" fill="var(--card)"/><path d="M12 2V14"/>';
+let s=`<defs>${mk('m-many','var(--ink)',MANY)}${mk('m-many-a','var(--acc)',MANY)}${mk('m-one','var(--ink)',ONE)}${mk('m-one-a','var(--acc)',ONE)}${mk('m-opt','var(--ink)',OPT)}</defs>`;
+for(const [pts,p,a] of E){
+  const c=a?'var(--acc)':'var(--ink)';
+  s+=`<polyline points="${pts.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${a?2:1.5}" ${p==='opt'?'stroke-dasharray="5 4"':''} marker-start="url(#m-${p}${a&&p==='one'?'-a':''})" marker-end="url(#m-many${a?'-a':''})"/>`;
+}
+for(const t of Object.values(T)){
+  s+=`<g><rect x="${t.x}" y="${t.y}" width="${BW}" height="${h(t)}" rx="4" fill="var(--card)" stroke="${t.a?'var(--acc)':'var(--ink)'}" stroke-width="${t.a?2:1.2}"/>`;
+  s+=`<path d="M${t.x} ${t.y+HD}V${t.y+4}a4 4 0 0 1 4-4H${R(t)-4}a4 4 0 0 1 4 4V${t.y+HD}Z" fill="${t.a?'var(--acc)':'var(--ink)'}"/>`;
+  s+=`<text class="hd" x="${t.x+12}" y="${t.y+21}"${t.a?' style="fill:#fff"':''}>${t.t}</text>`;
+  t.r.forEach(([n,ty,f],i)=>{
+    const y=ry(t,i)+4.5;
+    if(i&&i%2===0)s+=`<rect x="${t.x+1}" y="${ry(t,i)-RH/2}" width="${BW-2}" height="${RH}" fill="var(--ink)" opacity=".045"/>`;
+    s+=`<text class="nm ${f==='pk'?'pk':''} ${f==='soft'?'soft':''}" x="${t.x+12}" y="${y}">${n}</text>`;
+    s+=`<text class="${f==='fk'?'fk':'ty'} ${f==='soft'?'soft':''}" x="${R(t)-12}" y="${y}" text-anchor="end">${ty}</text>`;
+    if(f==='new')s+=`<rect x="${t.x+92}" y="${ry(t,i)-8}" width="34" height="16" rx="8" fill="var(--acc)"/><text x="${t.x+109}" y="${y-0.5}" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">new</text>`;
+  });
+  s+='</g>';
+}
+for(const [, , a, l, x, y, an] of E) if(l) s+=`<text class="lbl${a?' a':''}" x="${x}" y="${y}" text-anchor="${an}">${l}</text>`;
+const svg=document.getElementById('er');
+svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('width',W);svg.setAttribute('height',H);
+svg.innerHTML=s;
+
+const L=[
+  ['<path d="M2 11H70M56 4V18M60 4V18" fill="none" stroke="currentColor" stroke-width="1.5"/>','<b>Exactly one</b> parent at this end.'],
+  ['<path d="M2 11H70M58 11L70 4M58 11L70 18" fill="none" stroke="currentColor" stroke-width="1.5"/>','<b>Many</b> child rows at this end.'],
+  ['<path d="M2 11H70" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/><circle cx="58" cy="11" r="3.5" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/><path d="M65 4V18" stroke="currentColor" stroke-width="1.5"/>','<b>Optional</b>: the foreign key can be empty (zero or one parent).'],
+  ['<path d="M2 11H70" stroke="#ff4a1c" stroke-width="2"/>','<b>Owned by the organisation.</b> The tenant boundary every query filters on.'],
+  ['<text x="0" y="15" style="font-size:13px;fill:currentColor">→ class</text>','Foreign key to that table. A trailing <b>?</b> means it can be empty.'],
+  ['<text x="0" y="15" style="font-size:13px;fill:currentColor;font-style:italic;opacity:.7">no FK</text>','An id kept for reference only, with no database link, so audit rows survive deletes.'],
+  ['<rect x="0" y="3" width="34" height="16" rx="8" fill="#ff4a1c"/><text x="17" y="15" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#fff">new</text>','Added by the latest migration.']
+];
+document.getElementById('legend').innerHTML=L.map(([g,t])=>`<li><svg viewBox="0 0 72 22" aria-hidden="true">${g}</svg><span>${t}</span></li>`).join('');
+
+const RU=[
+  ['user','<code>uq_one_admin_per_org</code>','Only one admin per organisation (a unique index limited to <code>role = \'admin\'</code>).'],
+  ['user','<code>email</code> unique','A staff email can be used once across the whole platform.'],
+  ['user','<code>ck_user_role</code>','Role must be <code>admin</code> or <code>tutor</code>.'],
+  ['student','<code>uq_student_org_email</code>','Email is unique within an organisation; the same email can exist in another.'],
+  ['class','<code>ck_class_weekday</code>','Weekday must be 0 (Monday) to 6.'],
+  ['enrolment','<code>uq_enrolment</code>','A student is enrolled in a class at most once.'],
+  ['session','<code>uq_session_class_date</code>','A class has one session per date.'],
+  ['session','<code>qr_token</code> unique','Every session has its own QR check-in link.'],
+  ['attendance','<code>uq_attendance_student</code>','One attendance record per student per session.'],
+  ['attendance','<code>uq_attendance_email</code>','One self check-in per email per session (only where an email was submitted).'],
+  ['attendance','<code>ck_att_status</code>','Status must be <code>present</code>, <code>late</code> or <code>absent</code>.']
+];
+document.getElementById('rules').innerHTML=RU.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+}
+</script>
+</body>
+</html>
