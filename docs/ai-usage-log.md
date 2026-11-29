@@ -1,4 +1,4 @@
-# AI-usage log: [YOUR APP NAME]
+# AI-usage log: Presently App
 
 This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegation, Description, Discernment, Diligence). Add an entry every time AI does something meaningful for your project, including the times it got things wrong. Paste prompts **exactly** as you typed them.
 
@@ -6,7 +6,7 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 | Tool | Version or plan | What I used it for |
 |---|---|---|
-| [e.g. Cursor / Claude Code / GitHub Copilot / Gemini / ChatGPT] | [free / paid / version] | [schema, data layer, tests ...] |
+| Claude Code | Paid / Opus 5.5 | Schema, data layer, middle tier, front end, tests |
 
 ## Log entries
 
@@ -34,28 +34,45 @@ Copy the block below for each entry.
 
 ---
 
-## Worked example (from the club equipment loans demo in Session 5)
+### Entry 1: Generate the initial schema
 
-### Entry 2: Generate the initial schema
-
-- **Date:** 2026-11-11
+- **Date:** 2026-11-19
 - **Tool:** Claude Code
 - **Task (why I used AI here):** turning my finished `docs/data-model.md` into SQL. I had already decided the tables and the delete rule myself; typing CREATE TABLE statements is the kind of mechanical job AI is good at.
 - **Prompt (verbatim):**
 
-  ```text
-  Read docs/data-model.md and AGENTS.md. Create ONE file, schema/001_initial.sql, that builds
-  exactly the tables, fields and rules in docs/data-model.md, using SQLite syntax. Do not
-  change any other file. Do not add tables or fields I did not list. After the file, explain
-  each constraint in one line of plain English, then list any decision you made that I did
-  not specify.
-  ```
+```text
+Read docs/data-model.md and AGENTS.md.
 
-- **What it produced:** `schema/001_initial.sql` with three tables (member, equipment, loan).
+Create ONE file, schema/001_initial.sql, that builds exactly the tables, fields and rules in docs/data-model.md, using SQLite syntax.
+- Do not change any other file.
+- Do not add tables or fields I did not list.
+- Use the delete rule I wrote in docs/data-model.md. If it is missing, STOP and ask me.
+- Store dates as TEXT in YYYY-MM-DD form.
+- Put a short comment on each line that has a rule (NOT NULL, UNIQUE, CHECK, REFERENCES).
+
+After the file, explain each constraint in one line of plain English.
+Then list any decision you made that I did not specify.
+```
+
+- **What it produced:** `schema/001_initial.sql` with eleven tables (time_zone, country, platform_owner, organisation, user, student, class, enrolment, session, attendance, audit_log).
 - **Decision:** Modified
-- **Why:** it wrote `ON DELETE CASCADE` on both foreign keys even though my data model says RESTRICT. Cascade would wipe a member's loan history if they left the club, and the committee needs that history for insurance. I changed both to `ON DELETE RESTRICT`. It also added `AUTOINCREMENT`, which SQLite does not need here; I left that in and noted it.
+- **Why:** Added integer primary key to time_zone table that was excluded, it used the name as the primary key however an integer primary key is best practice.
 - **What I checked:** read the SQL field by field against my data model (checklist in the lab guide), ran `python tools/migrate.py app.db`, then tried three bad inserts with `tools/sql.py`. The orphan loan got in until I used `--fk`, which led to the PRAGMA rule in AGENTS.md.
-- **Decisions the AI made that I did not specify:** CASCADE on both foreign keys (changed), AUTOINCREMENT on ids (kept), `DEFAULT (date('now'))` on borrowed_on (kept).
+- **Decisions the AI made that I did not specify:** 
+- RESTRICT for the links your list doesn't name: sessions (from attendance and the audit log), attendance (from the audit log) and the platform owner (from the audit log). I based this on "Cancelling a session: kept" and "the audit log … RESTRICT also applies to every link".
+- Both kinds of link: where data-model.md lists a simple link and a "same organisation" link on the same field, I wrote both, so the file matches your list exactly. The simple ones are technically covered by the "same organisation" ones.
+- time_zone.name NOT NULL: I wrote this explicitly, because an SQLite text primary key otherwise allows an empty value.
+- The exact SQL for each format rule: mobile is 8 to 16 characters in total; email uses GLOB '?*.?*' after the @; the audit timestamp uses datetime().
+- No defaults where you gave none: user active, must_change_password, session status and every created_at. The app must supply these values.
+- Names:
+    the two "only one" rules: one_active_admin_per_organisation and one_open_enrolment_per_student_per_class
+    the triggers: session_date_fits_class_on_insert and _on_update
+    the four trigger error messages
+- Plain INTEGER PRIMARY KEY: I didn't use AUTOINCREMENT, which isn't needed since rows are never deleted.
+- No STRICT tables: SQLite will still accept, for example, text in a number column wherever no CHECK rule catches it.
+- No country or time zone rows: your model says both lists are filled when the database is created, but you asked for tables, fields and rules only. Filling them would normally be a separate file (for example 002_countries.sql and 003_time_zones.sql). Do you want me to make those?
+- Upper and lower case in names: the organisation name rule only treats A–Z as the same in upper and lower case, not accented letters.
+- Error messages: SQLite's error text includes my comments (you can see this in the test output). Prompt 03's friendly messages should hide this from users.
 - **Commit:** `Add initial schema from data model (delete rule: RESTRICT)`
 
-> The tool responses in this worked example are illustrative of what agents commonly do. Your log must describe what YOUR tool actually did.

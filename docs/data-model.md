@@ -428,4 +428,4 @@ Fill this in as you go. It is great material for the "design decisions" section 
 
 | Date | What I changed | Why (what testing showed me) |
 |---|---|---|
-| [DATE] | [CHANGE] | [REASON] |
+| 29/11/2026 | Added integer primary key to time_zone table | Table was created without an integer primary key and used the name field. Best practice is to us an integer primary key |
