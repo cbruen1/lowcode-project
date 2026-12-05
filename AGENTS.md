@@ -40,7 +40,7 @@ The platform owner creates organisations. Organisations host classes or events. 
 | User (admin / teacher) mobile | Required, unique across the platform | A user can only be in one organisation. |
 | Admins per organisation | Only one active admin per organisation | Each organisation has a single admin. |
 | Country table | Filled with all countries. A country is never deleted (RESTRICT) | The list of nationalities a student is chosen from, shared by all organisations. |
-| Organisation time zone | Must be one of the official time zone names in a `time_zone` table, filled with all official names. Deleting a time zone: RESTRICT | SQLite cannot check a time zone name by itself, so a typo would break session times. |
+| Organisation time zone | Must be one of the official time zone names in a `time_zone` table, filled with all official names. Like every other table, `time_zone` has an INTEGER `id`, and the organisation stores that id in `time_zone_id`. Deleting a time zone: RESTRICT | SQLite cannot check a time zone name by itself, so a typo would break session times. |
 | Organisation name uniqueness | Unique, not case sensitive | "St Brigid's" and "st brigid's" are the same organisation. |
 | Email addresses (all email fields) | Stored in lowercase and checked for a basic email format | Emails must be consistent and correctly formed. |
 | Records in the same organisation | Enrolments, sessions, attendance records and audit log entries store their organisation, and the database checks that every class, student, session, user and attendance record they point to belongs to that same organisation | Data from one organisation must never be mixed with another's. |
@@ -61,20 +61,21 @@ The platform owner creates organisations. Organisations host classes or events. 
 | Keep existing created dates | Yes | The app must record when each organisation, user, student and class was created. |
 | Store label plurals for page headings| Yes | Plural labels are required e.g. "Students" and "Attendees". |
 | Mobile phone number format| international E.164 format | Mobile phone numbers are stored in the E.164 international format. |
+| Database library | The app uses SQLAlchemy (Flask-SQLAlchemy) to read and write data. The numbered SQL files in `schema/` are the only thing that builds or changes the database. Alembic is retired | Some rules (the session-date triggers, "one active admin", "one open enrolment", same-organisation links, email and mobile format checks) cannot be built from SQLAlchemy models, so the SQL files must be in charge. |
 
 
 ## Technology
 
 - Python with **Flask** for the web app, **SQLite** for the database. Use SQLite syntax, never MySQL or PostgreSQL syntax (for example `AUTOINCREMENT`, never `AUTO_INCREMENT`).
-- Use only Python's built-in `sqlite3` module. Do not add an ORM (such as SQLAlchemy) unless I ask for one.
+- Use **SQLAlchemy** (through Flask-SQLAlchemy) to read and write data. SQLAlchemy never creates or changes tables: no `db.create_all()` and no Alembic / Flask-Migrate. The SQLAlchemy model classes must match the tables in the `schema/` files.
 - Keep things simple enough that a beginner can read them.
 
 ## Database rules
 
-1. **The schema lives in numbered migration files:** `schema/001_initial.sql`, `schema/002_description.sql` and so on. They are applied in order with `python tools/migrate.py app.db`.
+1. **The schema lives in numbered migration files:** `schema/001_initial.sql`, `schema/002_description.sql` and so on. They are applied in order with `python tools/migrate.py app.db`. This is the only way the database is built or changed.
 2. **Never edit a migration that has already been applied.** To change the database, add a new numbered file. Never "fix" things by deleting the database.
-3. **Every database connection must run `PRAGMA foreign_keys = ON`.** Put this in one function, `get_connection()` in `db.py`, and make every part of the app use that function. SQLite ignores foreign keys without it.
-4. **Only parameterised queries.** Values always go in through `?` placeholders, for example `conn.execute("SELECT * FROM loan WHERE id = ?", (loan_id,))`. Never build SQL with f-strings, `.format()`, `%` or `+`.
+3. **Every database connection must run `PRAGMA foreign_keys = ON`.** This is done in one place, the connection listener in `app/extensions.py`, which runs for every SQLAlchemy connection. Every part of the app must use SQLAlchemy's `db` from that file, never open its own connection. SQLite ignores foreign keys without it.
+4. **Only parameterised queries.** Use SQLAlchemy's query methods, which pass values safely, for example `db.session.get(Student, student_id)`. If raw SQL is needed, use `text()` with named placeholders, for example `db.session.execute(text("SELECT * FROM student WHERE id = :id"), {"id": student_id})`. Never build SQL with f-strings, `.format()`, `%` or `+`.
 5. **Constraints belong in the database:** `NOT NULL` for required fields, `UNIQUE` for things that must never repeat, `CHECK` for allowed values and limits, `FOREIGN KEY` for every relationship.
 6. **Never choose an `ON DELETE` behaviour by yourself.** Whether deleting a parent row blocks (`RESTRICT`), deletes its children (`CASCADE`) or empties the link (`SET NULL`) is a business decision. Ask me, then record my answer and the reason in `docs/data-model.md`.
 7. **The database is the app's memory.** Do not store app data in Python lists, dictionaries or global variables. Data must still be there after the app is stopped and started again.
@@ -92,6 +93,7 @@ The platform owner creates organisations. Organisations host classes or events. 
 - For every constraint, write a test that tries to put **bad data** in and checks it is **rejected**: a duplicate, a value the CHECK rule forbids, a missing required field, a row pointing at something that does not exist, and the delete rule in action.
 - Write one test that proves data survives closing and reopening the database file.
 - Tests must use a temporary database, never the real `app.db`.
+- Tests build that temporary database by applying the `schema/` files (as `tools/migrate.py` does), never with `db.create_all()`, so they test the real rules.
 
 ## How to work with me
 

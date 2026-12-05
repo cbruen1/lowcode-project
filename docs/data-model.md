@@ -54,7 +54,7 @@ Rules that apply to many fields:
 |---|---|---|---|---|
 | id | INTEGER | yes | PRIMARY KEY | 1 |
 | name | TEXT | yes | NOT NULL. Unique: two organisations cannot share a name, ignoring upper and lower case, so "St Brigid's" and "st brigid's" count as the same name: UNIQUE COLLATE NOCASE | St Brigid's Community School |
-| time_zone | TEXT | yes | NOT NULL, FOREIGN KEY to time_zone(name). Must be one of the official time zone names in the time_zone table | Europe/Dublin |
+| time_zone_id | INTEGER | yes | NOT NULL, FOREIGN KEY to time_zone(id). Holds the id of the organisation's time zone, which must be one of the official time zone names in the time_zone table | 325 (the id of Europe/Dublin in time_zone) |
 | privacy_contact_email | TEXT | yes | NOT NULL, stored in lowercase, CHECK (lowercase and email format) | privacy@stbrigids.example |
 | active | INTEGER | yes | NOT NULL, CHECK (0 or 1), starts as 1 (active) when the organisation is added | 1 |
 | class_label | TEXT | yes | NOT NULL. Chosen from a ready-made set, then editable | Class |
@@ -111,11 +111,12 @@ The list of countries a student's nationality is chosen from. It is shared by al
 
 ### time_zone
 
-SQLite has no built-in list of time zones, so a trigger cannot tell a real time zone from a typo such as "Europe/Dublinn". Instead, this table holds the official list of time zone names (the IANA list, which Python and most software use), and an organisation's time_zone must be one of them. Like country, it is shared by the whole platform and filled in when the database is created.
+SQLite has no built-in list of time zones, so a trigger cannot tell a real time zone from a typo such as "Europe/Dublinn". Instead, this table holds the official list of time zone names (the IANA list, which Python and most software use), and an organisation's time_zone_id must point to one of them. Like country, it is shared by the whole platform and filled in when the database is created. Like every other table, it has an INTEGER id, and the organisation table links to that id.
 
 | Field | Type | Required? | Rules (constraints) | Example |
 |---|---|---|---|---|
-| name | TEXT | yes | PRIMARY KEY. An official time zone name | Europe/Dublin |
+| id | INTEGER | yes | PRIMARY KEY | 325 |
+| name | TEXT | yes | NOT NULL, UNIQUE. An official time zone name | Europe/Dublin |
 
 ### class
 
@@ -306,7 +307,7 @@ erDiagram
     ORGANISATION {
         int id PK
         text name UK "not case sensitive"
-        text time_zone FK "official time zone name"
+        int time_zone_id FK "id of an official time zone"
         text privacy_contact_email "lowercase, email format"
         int active "0 or 1"
         text class_label
@@ -345,7 +346,8 @@ erDiagram
         text code UK "ISO two-letter code, e.g. SO"
     }
     TIME_ZONE {
-        text name PK "e.g. Europe/Dublin"
+        int id PK
+        text name UK "official name, e.g. Europe/Dublin"
     }
     CLASS {
         int id PK
