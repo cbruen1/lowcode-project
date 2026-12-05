@@ -37,7 +37,7 @@ Copy the block below for each entry.
 ### Entry 1: Generate the initial schema
 
 - **Date:** 2026-11-19
-- **Tool:** Claude Code
+- **Tool:** Claude Opus 5.5
 - **Task (why I used AI here):** turning my finished `docs/data-model.md` into SQL. I had already decided the tables and the delete rule myself; typing CREATE TABLE statements is the kind of mechanical job AI is good at.
 - **Prompt (verbatim):**
 
@@ -58,7 +58,7 @@ Then list any decision you made that I did not specify.
 - **What it produced:** `schema/001_initial.sql` with eleven tables (time_zone, country, platform_owner, organisation, user, student, class, enrolment, session, attendance, audit_log).
 - **Decision:** Modified
 - **Why:** Added integer primary key to time_zone table that was excluded, it used the name as the primary key however an integer primary key is best practice.
-- **What I checked:** read the SQL field by field against my data model (checklist in the lab guide), ran `python tools/migrate.py app.db`, then tried three bad inserts with `tools/sql.py`. The orphan loan got in until I used `--fk`, which led to the PRAGMA rule in AGENTS.md.
+- **What I checked:** read the SQL field by field against my data model (checklist in the lab guide), ran `python tools/migrate.py app.db`, Claude ran tests against a temporary database.
 - **Decisions the AI made that I did not specify:** 
 - RESTRICT for the links your list doesn't name: sessions (from attendance and the audit log), attendance (from the audit log) and the platform owner (from the audit log). I based this on "Cancelling a session: kept" and "the audit log … RESTRICT also applies to every link".
 - Both kinds of link: where data-model.md lists a simple link and a "same organisation" link on the same field, I wrote both, so the file matches your list exactly. The simple ones are technically covered by the "same organisation" ones.
@@ -76,3 +76,22 @@ Then list any decision you made that I did not specify.
 - Error messages: SQLite's error text includes my comments (you can see this in the test output). Prompt 03's friendly messages should hide this from users.
 - **Commit:** `Add initial schema from data model (delete rule: RESTRICT)`
 
+### Entry [2]: Add unique id field to time_zone table that was previously omitted.
+
+- **Date:** 2026-11-29
+- **Tool:** Claude Opus 5.5
+- **Task (why I used AI here):** Added a new id field to a table and linked this field as a foreign key to another table. 
+- **Prompt (verbatim):**
+
+  ```text
+  To maintain consistency with the other database tables, the time_zone table should have a field called id of type INTEGER that acts as the unique identifier. The time_zone foreign key in the organisation table should point to this id field rather than the name field. Create a database migration to make this change. Update the docs/data-model.md file and any other files that are relevant.
+  ```
+
+- **What it produced:** Created a new migration file 004_time_zone_integer_id.sql with the changes required to add the new field.
+- **Decision:** Accepted 
+- **Why:** Claude tested the changes made and everything worked so decided to accept the change.
+- **What I checked:** Ran a set of tests in Claude
+- **Decisions the AI made that I did not specify:**
+  - Which files to commit: I left out README.md and prompts/01-interview-me.md, because they hold your own edits that aren't part of this change.
+  - Commit message: the wording is mine. I included the AGENTS.md SQLAlchemy decision in the same commit, because it was in the same file.
+- **Commit:** `Give time_zone an integer id and link organisation to it`
