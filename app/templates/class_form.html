@@ -1,42 +1,67 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, field %}
-{% block title %}{{ 'Edit class' if cls else 'New class' }}{% endblock %}
+{% block title %}{{ ('Edit ' if cls else 'New ') ~ L.Class|lower }}{% endblock %}
 {% block content %}
-<div class="page-head"><h1>{{ 'Edit class' if cls else 'New class' }}</h1></div>
+{% set noun = L.Class|lower %}
+<div class="page-head"><h1>{{ ('Edit ' if cls else 'New ') ~ noun }}</h1></div>
 <form class="card form-narrow" method="post">
   {{ csrf() }}
   {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
-  <div class="field"><label for="name">Class name</label><input id="name" name="name" type="text" required value="{{ f.get('name') if f and f.get('name') is not none else (cls.name if cls else '') }}"></div>
-  <div class="field"><label for="description">Description (optional)</label><textarea id="description" name="description">{{ f.get('description') if f and f.get('description') is not none else (cls.description if cls else '') }}</textarea></div>
-  {% set wd = (f.get('weekday')|int) if f and f.get('weekday') else (cls.weekday if cls else 0) %}
+  {% macro val(key, current, default='') -%}
+    {{ f.get(key) if f and f.get(key) is not none else (current if cls else default) }}
+  {%- endmacro %}
+  <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" required value="{{ val('name', cls.name if cls) }}"></div>
+  <div class="field"><label for="description">Description</label><textarea id="description" name="description" required>{{ val('description', cls.description if cls) }}</textarea></div>
+
+  {% if not cls %}
+  {% set ct = f.get('class_type') or 'weekly' %}
+  <fieldset class="field"><legend>How often</legend>
+    <label class="check"><input type="radio" name="class_type" value="weekly" {{ 'checked' if ct == 'weekly' }}><span>Every week</span></label>
+    <label class="check"><input type="radio" name="class_type" value="one-off" {{ 'checked' if ct == 'one-off' }}><span>Once (one-off)</span></label>
+  </fieldset>
+  {% set wd = (f.get('weekday')|int) if f and f.get('weekday') else 1 %}
   <div class="row two">
-    <div class="field"><label for="weekday">Repeats every</label>
-      <select id="weekday" name="weekday">{% for d in WEEKDAYS %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index0 == wd }}>{{ d }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="first_date">Date (weekly: first on or after this date)</label>
+      <input id="first_date" name="first_date" type="date" required value="{{ f.get('first_date') or today.isoformat() }}"></div>
+    <div class="field"><label for="weekday">Weekly: repeats every</label>
+      <select id="weekday" name="weekday">{% for d in WEEKDAYS %}<option value="{{ loop.index }}" {{ 'selected' if loop.index == wd }}>{{ d }}</option>{% endfor %}</select>
+      <div class="hint">Ignored for a one-off.</div></div>
+  </div>
+  <div class="field"><label for="end_date">Weekly: last date (optional)</label>
+    <input id="end_date" name="end_date" type="date" value="{{ f.get('end_date', '') }}"></div>
+  {% else %}
+  <p class="muted">{% if cls.is_weekly %}Every {{ WEEKDAYS[cls.weekday - 1] }}, starting {{ cls.first_date|dt }}.{% else %}Once, on {{ cls.first_date|dt }}.{% endif %}
+    The day and first date can't be changed. To change them, end this {{ noun }} and create a new one.</p>
+  {% if cls.is_weekly %}
+  <div class="field"><label for="end_date">Last date (optional)</label>
+    <input id="end_date" name="end_date" type="date" value="{{ f.get('end_date') if f and f.get('end_date') is not none else (cls.end_date.isoformat() if cls.end_date else '') }}">
+    <div class="hint">Sessions after this date are cancelled (kept, not deleted).</div></div>
+  {% endif %}
+  {% endif %}
+
+  <div class="row two">
     <div class="field"><label for="start_time">Start time</label>
       <input id="start_time" name="start_time" type="time" required value="{{ f.get('start_time') if f and f.get('start_time') else (cls.start_time.strftime('%H:%M') if cls else '19:00') }}">
       <div class="hint">Local time. It stays the same all year, including across clock changes.</div></div>
-  </div>
-  <div class="row two">
     <div class="field"><label for="duration_minutes">Length (minutes)</label>
-      <input id="duration_minutes" name="duration_minutes" type="number" min="5" max="600" value="{{ f.get('duration_minutes') if f and f.get('duration_minutes') else (cls.duration_minutes if cls else 60) }}"></div>
-    {% if not cls %}
-    <div class="field"><label for="first_date">First class on or after</label>
-      <input id="first_date" name="first_date" type="date" required value="{{ f.get('first_date') or today.isoformat() }}"></div>
-    {% endif %}
+      <input id="duration_minutes" name="duration_minutes" type="number" min="5" max="600" value="{{ val('duration_minutes', cls.duration_minutes if cls, 120) }}"></div>
   </div>
   <div class="field"><label for="late_after_minutes">Mark late after (minutes past start)</label>
-    <input id="late_after_minutes" name="late_after_minutes" type="number" min="0" max="240" value="{{ f.get('late_after_minutes') if f and f.get('late_after_minutes') else (cls.late_after_minutes if cls else 10) }}"></div>
+    <input id="late_after_minutes" name="late_after_minutes" type="number" min="0" max="240" value="{{ val('late_after_minutes', cls.late_after_minutes if cls, 15) }}"></div>
+  {% set co = (f.get('co_teacher_id')|int) if f and f.get('co_teacher_id') else (cls.co_teacher_id if cls else none) %}
+  <div class="field"><label for="co_teacher_id">Co-{{ L.Teacher|lower }} (optional)</label>
+    <select id="co_teacher_id" name="co_teacher_id"><option value="">None</option>{% for u in co_teachers %}<option value="{{ u.id }}" {{ 'selected' if u.id == co }}>{{ u.name }}</option>{% endfor %}</select></div>
   <h2>QR self check-in</h2>
-  <label class="check"><input type="checkbox" name="qr_checkin_enabled" value="1" {{ 'checked' if (f.get('qr_checkin_enabled') == '1') or (not f and cls and cls.qr_checkin_enabled) }}><span>Let students check themselves in by scanning a QR code</span></label>
+  <label class="check"><input type="checkbox" name="qr_checkin_enabled" value="1" {{ 'checked' if (f.get('qr_checkin_enabled') == '1') or (not f and cls and cls.qr_checkin_enabled) }}><span>Let {{ L.Students|lower }} check themselves in by scanning a QR code</span></label>
   <div class="row two">
     <div class="field"><label for="checkin_opens_before_minutes">Opens (minutes before start)</label>
-      <input id="checkin_opens_before_minutes" name="checkin_opens_before_minutes" type="number" min="0" max="240" value="{{ f.get('checkin_opens_before_minutes') if f and f.get('checkin_opens_before_minutes') else (cls.checkin_opens_before_minutes if cls else 15) }}"></div>
+      <input id="checkin_opens_before_minutes" name="checkin_opens_before_minutes" type="number" min="0" max="240" value="{{ val('checkin_opens_before_minutes', cls.checkin_opens_before_minutes if cls, 15) }}"></div>
     <div class="field"><label for="checkin_closes_after_minutes">Closes (minutes after start)</label>
-      <input id="checkin_closes_after_minutes" name="checkin_closes_after_minutes" type="number" min="0" max="600" value="{{ f.get('checkin_closes_after_minutes') if f and f.get('checkin_closes_after_minutes') else (cls.checkin_closes_after_minutes if cls else 30) }}"></div>
+      <input id="checkin_closes_after_minutes" name="checkin_closes_after_minutes" type="number" min="0" max="600" value="{{ val('checkin_closes_after_minutes', cls.checkin_closes_after_minutes if cls, 30) }}"></div>
   </div>
-  {% if cls %}<p class="muted small">Changing the day, time or length only affects future sessions that have no attendance recorded yet.</p>{% endif %}
+  {% if cls %}<p class="muted small">Changing the start time only affects future sessions that have no attendance recorded yet.</p>{% endif %}
   <div class="actions">
-    <button class="btn primary" type="submit">{{ 'Save class' if cls else 'Create class' }}</button>
+    <button class="btn primary" type="submit">{{ 'Save' if cls else 'Create ' ~ noun }}</button>
     <a class="btn" href="{{ url_for('tutor.class_detail', class_id=cls.id) if cls else url_for('tutor.classes') }}">Cancel</a>
   </div>
 </form>

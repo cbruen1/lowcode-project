@@ -1,21 +1,21 @@
 {% extends "base.html" %}
 {% from "_macros.html" import avatar %}
-{% block title %}Classes{% endblock %}
+{% block title %}{{ L.Classes }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>{{ 'All classes' if current_user.is_admin else 'My classes' }}</h1>
-  <a class="btn primary" href="{{ url_for('tutor.class_new') }}">New class</a>
+  <h1>{{ ('All ' if current_user.is_admin else 'My ') ~ L.Classes|lower }}</h1>
+  <a class="btn primary" href="{{ url_for('tutor.class_new') }}">New {{ L.Class|lower }}</a>
 </div>
 {% if not active and not ended %}
-  <div class="card empty"><p>No classes yet.</p><a class="btn primary" href="{{ url_for('tutor.class_new') }}">Create your first class</a></div>
+  <div class="card empty"><p>No {{ L.Classes|lower }} yet.</p><a class="btn primary" href="{{ url_for('tutor.class_new') }}">Create your first {{ L.Class|lower }}</a></div>
 {% endif %}
 {% if active %}
 <div class="tiles">
   {% for c, nxt, n in active %}
   <a class="tile" href="{{ url_for('tutor.class_detail', class_id=c.id) }}">
     <span class="name">{{ c.name }}</span>
-    <span class="sub">{{ WEEKDAYS[c.weekday] }}s {{ c.start_time.strftime('%H:%M') }}</span>
-    <span class="sub">{{ n }} student{{ '' if n == 1 else 's' }}{% if current_user.is_admin %} · {{ c.tutor.name }}{% endif %}</span>
+    <span class="sub">{% if c.is_weekly %}{{ WEEKDAYS[c.weekday - 1] }}s{% else %}{{ c.first_date|dt('%a %d %b') }}{% endif %} {{ c.start_time.strftime('%H:%M') }}</span>
+    <span class="sub">{{ n }} {{ L.Student|lower if n == 1 else L.Students|lower }}{% if current_user.is_admin %} · {{ c.teacher.name }}{% endif %}</span>
     {% if nxt %}<span class="sub">Next: {{ nxt.date|dt('%a %d %b') }}</span>{% endif %}
   </a>
   {% endfor %}
@@ -25,7 +25,7 @@
 <h2 class="mt6">Ended</h2>
 <div class="card flush"><ul class="list">
   {% for c, nxt, n in ended %}
-  <li><a href="{{ url_for('tutor.class_detail', class_id=c.id) }}">{{ c.name }}</a><span class="muted small">Ended {{ c.ended_on|dt }}</span></li>
+  <li><a href="{{ url_for('tutor.class_detail', class_id=c.id) }}">{{ c.name }}</a><span class="muted small">{% if c.end_date %}Last date {{ c.end_date|dt }}{% else %}Ended{% endif %}</span></li>
   {% endfor %}
 </ul></div>
 {% endif %}

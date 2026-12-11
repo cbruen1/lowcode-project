@@ -1,60 +1,59 @@
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from ..extensions import db
-from ..models import Class, User, new_temp_password
+from ..models import Class, new_temp_password
 from ..security import admin_required
 from .. import services
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 
-def _tutor_or_404(uid):
-    u = db.session.get(User, uid)
-    if u is None or u.organisation_id != current_user.organisation_id or u.role != "tutor":
+def _teacher_or_404(uid):
+    u = services.get_user(uid, current_user.organisation_id)
+    if u is None or u.role != "teacher":
         abort(404)
     return u
 
 
-@bp.route("/tutors", methods=["GET", "POST"])
+@bp.route("/teachers", methods=["GET", "POST"])
 @admin_required
-def tutors():
+def teachers():
     error = None
     if request.method == "POST":
         try:
             u, pw = services.create_user(current_user.organisation, request.form.get("name"),
-                                         request.form.get("email"), "tutor")
-            services.audit(u.organisation_id, "tutor.create", current_user)
-            db.session.commit()
+                                         request.form.get("email"), request.form.get("mobile"), "teacher")
+            services.audit(u.organisation_id, "teacher.create", current_user)
+            services.commit()
             return render_template("temp_password.html", org=current_user.organisation, account=u,
-                                   password=pw, title="Tutor added", back=url_for("admin.tutors"))
+                                   password=pw, title="Added", back=url_for("admin.teachers"))
         except services.ServiceError as e:
             db.session.rollback()
             error = str(e)
-    rows = User.query.filter_by(organisation_id=current_user.organisation_id, role="tutor") \
-        .order_by(User.active.desc(), User.name).all()
-    counts = {u.id: Class.query.filter_by(tutor_id=u.id, ended_on=None).count() for u in rows}
-    return render_template("tutors.html", tutors=rows, counts=counts, error=error)
+    rows = services.list_users(current_user.organisation_id, role="teacher")
+    counts = {u.id: Class.query.filter_by(teacher_id=u.id, active=True).count() for u in rows}
+    return render_template("teachers.html", teachers=rows, counts=counts, error=error)
 
 
-@bp.route("/tutors/<int:uid>/toggle", methods=["POST"])
+@bp.route("/teachers/<int:uid>/toggle", methods=["POST"])
 @admin_required
 def toggle(uid):
-    u = _tutor_or_404(uid)
+    u = _teacher_or_404(uid)
     u.active = not u.active
-    services.audit(u.organisation_id, "tutor.activate" if u.active else "tutor.deactivate", current_user)
-    db.session.commit()
-    return redirect(url_for("admin.tutors"))
+    services.audit(u.organisation_id, "teacher.activate" if u.active else "teacher.deactivate", current_user)
+    services.commit()
+    return redirect(url_for("admin.teachers"))
 
 
-@bp.route("/tutors/<int:uid>/reset", methods=["POST"])
+@bp.route("/teachers/<int:uid>/reset", methods=["POST"])
 @admin_required
 def reset(uid):
-    u = _tutor_or_404(uid)
+    u = _teacher_or_404(uid)
     pw = new_temp_password()
     u.set_password(pw)
     u.must_change_password = True
-    services.audit(u.organisation_id, "tutor.reset_password", current_user)
-    db.session.commit()
+    services.audit(u.organisation_id, "teacher.reset_password", current_user)
+    services.commit()
     return render_template("temp_password.html", org=current_user.organisation, account=u, password=pw,
-                           title="Password reset", back=url_for("admin.tutors"))
+                           title="Password reset", back=url_for("admin.teachers"))

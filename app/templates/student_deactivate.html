@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Make inactive{% endblock %}
+{% block content %}
+<div class="center-card"><form class="card" method="post">
+  {{ csrf() }}
+  <h1>Make {{ st.name }} inactive?</h1>
+  <p>They will be taken out of all their {{ L.Classes|lower }} and no longer appear in lists for new enrolments.
+     Their <strong>{{ n }}</strong> attendance record{{ '' if n == 1 else 's' }} and history are kept for reporting. Nothing is deleted.</p>
+  <p class="muted small">You can make them active again later.</p>
+  <div class="actions"><button class="btn danger" type="submit">Make inactive</button>
+  <a class="btn" href="{{ url_for('tutor.students', selected=st.id) }}">Cancel</a></div>
+</form></div>
+{% endblock %}

@@ -4,9 +4,10 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_user, logout_user
 from sqlalchemy import func
 
-from ..extensions import db, limiter
+from ..extensions import limiter
 from ..models import User
 from ..security import _is_user
+from .. import services
 
 bp = Blueprint("auth", __name__)
 
@@ -65,7 +66,7 @@ def change_password():
         else:
             current_user.set_password(new)
             current_user.must_change_password = False
-            db.session.commit()
+            services.commit()
             flash("Password changed.", "ok")
             return redirect(url_for("platform.index" if current_user.kind == "platform" else "tutor.classes"))
     return render_template("change_password.html", error=error)

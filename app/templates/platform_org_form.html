@@ -14,14 +14,35 @@
     <select id="time_zone" name="time_zone">{% for tz in tzs %}<option value="{{ tz }}" {{ 'selected' if tz == tzv }}>{{ tz }}</option>{% endfor %}</select>
     <div class="hint">Class times follow this zone and adjust automatically for daylight saving.</div></div>
   <div class="field"><label for="privacy_contact_email">Privacy contact email</label>
-    <input id="privacy_contact_email" name="privacy_contact_email" type="email" value="{{ f.get('privacy_contact_email') if f and f.get('privacy_contact_email') is not none else (org.privacy_contact_email if org else '') }}"></div>
+    <input id="privacy_contact_email" name="privacy_contact_email" type="email" required value="{{ f.get('privacy_contact_email') if f and f.get('privacy_contact_email') is not none else (org.privacy_contact_email if org else '') }}"></div>
+
+  <h2 class="mt6">Labels</h2>
+  {% if not org %}
+  {% set lsv = f.get('label_set') or 'class' %}
+  <div class="field"><label for="label_set">What this organisation calls its entities</label>
+    <select id="label_set" name="label_set">{% for key, s in label_sets.items() %}<option value="{{ key }}" {{ 'selected' if key == lsv }}>{{ s.class_label }} / {{ s.teacher_label }} / {{ s.student_label }}</option>{% endfor %}</select>
+    <div class="hint">The words can be edited after the organisation is created.</div></div>
+  {% else %}
+  <div class="row two">
+    {% for k in label_fields %}
+    <div class="field"><label for="{{ k }}">{{ k.replace('_label', '').replace('_', ' ')|capitalize }}</label>
+      <input id="{{ k }}" name="{{ k }}" type="text" required maxlength="60" value="{{ f.get(k) if f and f.get(k) is not none else org[k] }}"></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <h2 class="mt6">{{ 'Admin' if org else 'First admin' }}</h2>
   {% set an = f.get('admin_name') if f and f.get('admin_name') is not none else (admin.name if admin else '') %}
   {% set ae = f.get('admin_email') if f and f.get('admin_email') is not none else (admin.email if admin else '') %}
+  {% set am = f.get('admin_mobile') if f and f.get('admin_mobile') is not none else (admin.mobile if admin else '') %}
+  {% if org and not admin %}<p class="muted small">This organisation has no active admin. Use "Replace admin" to add one.</p>{% else %}
   <div class="row two">
     <div class="field"><label for="admin_name">Admin name</label><input id="admin_name" name="admin_name" type="text" required value="{{ an }}"></div>
     <div class="field"><label for="admin_email">Admin email</label><input id="admin_email" name="admin_email" type="email" required value="{{ ae }}"></div>
   </div>
+  <div class="field"><label for="admin_mobile">Admin mobile</label><input id="admin_mobile" name="admin_mobile" type="tel" required placeholder="+353871234567" value="{{ am }}">
+    <div class="hint">With the country code, starting with +.</div></div>
+  {% endif %}
   {% if org %}
   <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if org.active }}><span>Organisation is active (inactive organisations can't sign in)</span></label>
   {% endif %}
@@ -30,18 +51,19 @@
 {% if org %}
 <div class="stack">
   <section class="card"><h2>Usage</h2>
-    <div class="stats"><div><strong>{{ counts.tutors }}</strong><span class="small muted">Tutors</span></div><div><strong>{{ counts.classes }}</strong><span class="small muted">Classes</span></div><div><strong>{{ counts.students }}</strong><span class="small muted">Students</span></div></div>
-    <p class="muted small m0">Counts only. Student data isn't visible here.</p></section>
+    <div class="stats"><div><strong>{{ counts.teachers }}</strong><span class="small muted">{{ org.teacher_label_plural }}</span></div><div><strong>{{ counts.classes }}</strong><span class="small muted">{{ org.class_label_plural }}</span></div><div><strong>{{ counts.students }}</strong><span class="small muted">{{ org.student_label_plural }}</span></div></div>
+    <p class="muted small m0">Active records, counts only. Personal data isn't visible here.</p></section>
   {% if admin %}
   <section class="card"><h2>Reset admin password</h2>
     <p class="muted small">Shows a new temporary password once.</p>
     <form method="post" action="{{ url_for('platform.reset_admin', org_id=org.id) }}">{{ csrf() }}<button class="btn" type="submit">Reset password</button></form></section>
   {% endif %}
   <section class="card"><h2>Replace admin</h2>
-    <p class="muted small">The current admin becomes an inactive tutor. Their classes stay and can be reassigned.</p>
+    <p class="muted small">The current admin becomes an inactive {{ org.teacher_label|lower }} (kept, not deleted). Their {{ org.class_label_plural|lower }} stay and can be reassigned.</p>
     <form method="post" action="{{ url_for('platform.replace_admin', org_id=org.id) }}">{{ csrf() }}
       <div class="field"><label for="ra_name">New admin name</label><input id="ra_name" name="admin_name" type="text" required></div>
       <div class="field"><label for="ra_email">New admin email</label><input id="ra_email" name="admin_email" type="email" required></div>
+      <div class="field"><label for="ra_mobile">New admin mobile</label><input id="ra_mobile" name="admin_mobile" type="tel" required placeholder="+353871234567"></div>
       <button class="btn danger" type="submit">Replace admin</button></form></section>
 </div>
 {% endif %}

@@ -5,9 +5,10 @@
 <div class="page-head">
   <div>
     <h1>{{ cls.name }}</h1>
-    <p class="muted m0">{{ WEEKDAYS[cls.weekday] }}s at {{ cls.start_time.strftime('%H:%M') }} · {{ cls.duration_minutes }} min
-      {% if current_user.is_admin %}· Tutor: {{ cls.tutor.name }}{% endif %}
-      {% if cls.ended_on %}· <strong>Ended {{ cls.ended_on|dt }}</strong>{% endif %}</p>
+    <p class="muted m0">{% if cls.is_weekly %}{{ WEEKDAYS[cls.weekday - 1] }}s{% else %}Once, {{ cls.first_date|dt }},{% endif %} at {{ cls.start_time.strftime('%H:%M') }} · {{ cls.duration_minutes }} min
+      · {{ L.Teacher }}: {{ cls.teacher.name }}{% if cls.co_teacher %} · Co-{{ L.Teacher|lower }}: {{ cls.co_teacher.name }}{% endif %}
+      {% if cls.is_weekly and cls.end_date %}· Last date {{ cls.end_date|dt }}{% endif %}
+      {% if not cls.active %}· <strong>Ended</strong>{% endif %}</p>
   </div>
   <div class="actions">
     <a class="btn" href="{{ url_for('tutor.class_grid', class_id=cls.id) }}">Attendance grid</a>
@@ -32,38 +33,38 @@
         {% for s in past %}{% set c = counts.get(s.id, {}) %}
         <li><a href="{{ url_for('tutor.session_view', session_id=s.id) }}">{{ s.local_start()|dt('%a %d %b · %H:%M') }}</a>
           {% if s.status == 'cancelled' %}{{ chip('cancelled') }}{% else %}
-          <span class="pill-row">{{ chip('present') if c.get('present') }}{{ chip('late') if c.get('late') }}{{ chip('absent') if c.get('absent') }}{% if not c %}{{ chip('pending') }}{% endif %}</span>
-          <span class="sr-only">{{ c.get('present', 0) }} present, {{ c.get('late', 0) }} late, {{ c.get('absent', 0) }} absent</span>{% endif %}</li>
+          <span class="pill-row">{{ chip('present') if c.get('present') }}{{ chip('late') if c.get('late') }}{{ chip('absent') if c.get('absent') }}{{ chip('excused') if c.get('excused') }}{% if not c %}{{ chip('pending') }}{% endif %}</span>
+          <span class="sr-only">{{ c.get('present', 0) }} present, {{ c.get('late', 0) }} late, {{ c.get('absent', 0) }} absent, {{ c.get('excused', 0) }} excused</span>{% endif %}</li>
         {% endfor %}
       </ul>{% else %}<p class="empty">No past sessions yet.</p>{% endif %}
     </section>
   </div>
   <div class="stack">
     <section class="card" id="roster" aria-labelledby="roster-h">
-      <h2 id="roster-h">Students ({{ roster|length }})</h2>
+      <h2 id="roster-h">{{ L.Students }} ({{ roster|length }})</h2>
       {% if roster %}<ul class="list flush-list">
         {% for e in roster %}<li><span>{{ e.student.name }}</span>
           <form class="inline" method="post" action="{{ url_for('tutor.class_unenrol', class_id=cls.id) }}">{{ csrf() }}<input type="hidden" name="student_id" value="{{ e.student_id }}"><button class="btn quiet small" type="submit">Remove</button></form></li>{% endfor %}
-      </ul>{% else %}<p class="muted">No students enrolled yet.</p>{% endif %}
-      {% if available %}
+      </ul>{% else %}<p class="muted">No {{ L.Students|lower }} enrolled yet.</p>{% endif %}
+      {% if available and cls.active %}
       <form method="post" action="{{ url_for('tutor.class_enrol', class_id=cls.id) }}" class="mt4">
-        {{ csrf() }}<div class="field"><label for="student_id">Add a registered student</label>
+        {{ csrf() }}<div class="field"><label for="student_id">Add a registered {{ L.Student|lower }}</label>
         <select id="student_id" name="student_id">{% for st in available %}<option value="{{ st.id }}">{{ st.name }} ({{ st.email }})</option>{% endfor %}</select></div>
-        <button class="btn" type="submit">Add to class</button>
+        <button class="btn" type="submit">Add</button>
       </form>{% endif %}
-      <p class="mt4"><a href="{{ url_for('tutor.class_import', class_id=cls.id) }}">Import students from CSV</a></p>
+      {% if cls.active %}<p class="mt4"><a href="{{ url_for('tutor.class_import', class_id=cls.id) }}">Import {{ L.Students|lower }} from CSV</a></p>{% endif %}
     </section>
-    {% if not cls.ended_on %}
-    {% if current_user.is_admin and tutors|length > 1 %}
-    <section class="card"><h2>Class owner</h2>
+    {% if cls.active %}
+    {% if current_user.is_admin and teachers|length > 1 %}
+    <section class="card"><h2>Owner</h2>
       <form method="post" action="{{ url_for('tutor.class_owner', class_id=cls.id) }}">{{ csrf() }}
-        <div class="field"><label for="tutor_id" class="sr-only">Tutor</label>
-        <select id="tutor_id" name="tutor_id">{% for t in tutors %}<option value="{{ t.id }}" {{ 'selected' if t.id == cls.tutor_id }}>{{ t.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="teacher_id" class="sr-only">{{ L.Teacher }}</label>
+        <select id="teacher_id" name="teacher_id">{% for t in teachers %}<option value="{{ t.id }}" {{ 'selected' if t.id == cls.teacher_id }}>{{ t.name }}</option>{% endfor %}</select></div>
         <button class="btn" type="submit">Change owner</button></form></section>
     {% endif %}
-    <section class="card"><h2>End this class</h2>
-      <p class="muted small">Stops future sessions. Past sessions and attendance are kept.</p>
-      <form method="post" action="{{ url_for('tutor.class_end', class_id=cls.id) }}">{{ csrf() }}<button class="btn danger" type="submit">End class</button></form></section>
+    <section class="card"><h2>End this {{ L.Class|lower }}</h2>
+      <p class="muted small">Cancels future sessions. Past sessions and attendance are kept.</p>
+      <form method="post" action="{{ url_for('tutor.class_end', class_id=cls.id) }}">{{ csrf() }}<button class="btn danger" type="submit">End {{ L.Class|lower }}</button></form></section>
     {% endif %}
   </div>
 </div>

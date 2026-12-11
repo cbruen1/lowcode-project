@@ -6,7 +6,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY") or "dev-only-change-me"
-    DATABASE_PATH = os.environ.get("DATABASE_PATH") or str(BASE_DIR / "instance" / "attendance.db")
+    # The database is built by: python tools/migrate.py app.db (see AGENTS.md)
+    DATABASE_PATH = os.environ.get("DATABASE_PATH") or str(BASE_DIR / "app.db")
     SQLALCHEMY_DATABASE_URI = "sqlite:///" + DATABASE_PATH
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"connect_args": {"timeout": 15}}
@@ -23,7 +24,7 @@ class Config:
     SESSIONS_AHEAD_WEEKS = 12
     MAX_CONTENT_LENGTH = 1024 * 1024
     PRIVACY_NOTICE = os.environ.get("PRIVACY_NOTICE") or (
-        "Your name and email are recorded to mark your attendance for this class. "
+        "Your name and mobile number are recorded to mark your attendance for this class. "
         "They are used only by your organisation and can be deleted on request."
     )
 

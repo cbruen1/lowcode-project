@@ -1,32 +1,32 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf %}
-{% block title %}Import students{% endblock %}
+{% block title %}Import {{ L.Students|lower }}{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Import students{% if cls %} into {{ cls.name }}{% endif %}</h1></div>
+<div class="page-head"><h1>Import {{ L.Students|lower }}{% if cls %} into {{ cls.name }}{% endif %}</h1></div>
 {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
 {% if rows is none %}
 <form class="card form-narrow" method="post" enctype="multipart/form-data">
   {{ csrf() }}
-  <p>Upload a CSV file with the columns <strong>name</strong>, <strong>email</strong> and, optionally, <strong>nationality</strong>. A header row is optional. You'll see a preview before anything is saved.</p>
+  <p>Upload a CSV file with four columns: <strong>name</strong>, <strong>email</strong>, <strong>mobile</strong> (with the country code, e.g. +353871234567) and <strong>nationality</strong> (a country name such as Ireland, or its two-letter code such as IE). A header row is optional. You'll see a preview before anything is saved.</p>
   <div class="field"><label for="file">CSV file</label><input id="file" name="file" type="file" accept=".csv,text/csv"></div>
-  <div class="field"><label for="csv">…or paste the rows</label><textarea id="csv" name="csv" placeholder="Aoife Murphy, aoife@example.com, Irish">{{ text }}</textarea></div>
+  <div class="field"><label for="csv">…or paste the rows</label><textarea id="csv" name="csv" placeholder="Aoife Murphy, aoife@example.com, +353871234567, Ireland">{{ text }}</textarea></div>
   <button class="btn primary" type="submit">Preview</button>
 </form>
 {% else %}
 {% set ok = rows|selectattr('status', 'in', ['new', 'existing'])|list %}
 <div class="card flush scroll-x">
   <table class="table">
-    <thead><tr><th>Name</th><th>Email</th><th>Nationality</th><th>Result</th></tr></thead>
+    <thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Nationality</th><th>Result</th></tr></thead>
     <tbody>{% for r in rows %}<tr>
-      <td data-label="Name">{{ r.name }}</td><td data-label="Email">{{ r.email }}</td><td data-label="Nationality">{{ r.nationality }}</td>
-      <td data-label="Result">{% if r.status == 'new' %}<span class="chip present"><span aria-hidden="true">✓</span>New student</span>
+      <td data-label="Name">{{ r.name }}</td><td data-label="Email">{{ r.email }}</td><td data-label="Mobile">{{ r.mobile }}</td><td data-label="Nationality">{{ r.nationality }}</td>
+      <td data-label="Result">{% if r.status == 'new' %}<span class="chip present"><span aria-hidden="true">✓</span>New {{ L.Student|lower }}</span>
         {% elif r.status == 'existing' %}<span class="chip neutral"><span aria-hidden="true">○</span>Already registered{% if cls %}, will be enrolled{% endif %}</span>
         {% else %}<span class="chip absent"><span aria-hidden="true">✕</span>Skipped: {{ r.error }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
   </table>
 </div>
 <form method="post" class="actions mt4">
   {{ csrf() }}<input type="hidden" name="confirm" value="1"><input type="hidden" name="csv" value="{{ text }}">
-  <button class="btn primary" type="submit" {{ 'disabled' if not ok }}>Import {{ ok|length }} student{{ '' if ok|length == 1 else 's' }}</button>
+  <button class="btn primary" type="submit" {{ 'disabled' if not ok }}>Import {{ ok|length }}</button>
   <a class="btn" href="">Start again</a>
 </form>
 {% endif %}
