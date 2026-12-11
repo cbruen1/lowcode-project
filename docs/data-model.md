@@ -32,7 +32,7 @@ Dates are stored as TEXT in the form `YYYY-MM-DD`, times as TEXT `HH:MM`, and ye
 
 Rules that apply to many fields:
 
-- **Date, time and date-time fields** each have a CHECK rule: the value must be a real date or time written exactly in its form. So `2027-02-30`, `2027-1-5` and `9:5` are rejected. Because every date is written `YYYY-MM-DD`, comparing two dates as text gives the right answer (used for the "end not before start" rules).
+- **Date, time and date-time fields** each have a CHECK rule: the value must be a real date or time written exactly in its form. So `2027-02-30`, `2027-1-5`, `9:5` and `tomorrow` are rejected. The rule is written with `IS`, for example `CHECK (date(created_at) IS created_at)`, not `=`: when SQLite cannot read a value as a date at all, `date()` gives NULL, and SQLite lets a row in when a CHECK works out as NULL rather than false. Because every date is written `YYYY-MM-DD`, comparing two dates as text gives the right answer (used for the "end not before start" rules).
 - **Mobile numbers** have a CHECK rule for the E.164 format: they start with `+`, followed by 7 to 15 digits only, and the first digit is not `0`. So `+353871234567` is accepted, while `0871234567` and `+353 87 123 4567` are rejected.
 - **Emails** (every email field) are stored in lowercase and have two CHECK rules:
   - **lowercase:** the value must already be all lowercase, so `Aoife@Example.com` is rejected and the app must lowercase it before saving.
@@ -117,6 +117,8 @@ SQLite has no built-in list of time zones, so a trigger cannot tell a real time 
 |---|---|---|---|---|
 | id | INTEGER | yes | PRIMARY KEY | 325 |
 | name | TEXT | yes | NOT NULL, UNIQUE. An official time zone name | Europe/Dublin |
+
+No CHECK rule, on purpose (`tools/check_db.py` asks about this): official names have no fixed pattern a CHECK could test (`UTC`, `Europe/Dublin`, `America/Argentina/Buenos_Aires`). The list itself is the rule: it is filled in from the official list when the database is built, and the app offers no way to add to it.
 
 ### class
 
@@ -224,6 +226,8 @@ A history of who did what, and when. Copied from the current app. It holds no pe
 
 Both user_id and platform_owner_id are empty when nobody logged in did the action, for example a QR self check-in.
 
+No UNIQUE rule apart from the id, on purpose (`tools/check_db.py` asks about this): every row is a separate event, and the same person can do the same action to the same record more than once, even in the same second, for example marking a student absent and then present again. Each of those must be kept.
+
 An audit log entry can only point to a user, class, session, attendance record and student of its own organisation. The "same organisation" links above make the database reject an entry that mixes organisations. The platform owner is not part of any organisation, so platform_owner_id has no such check.
 
 ## Relationships
@@ -269,30 +273,30 @@ The same reason covers the links between them:
 
 ## Diagram
 
-GitHub draws this as a picture when you view the file.
+GitHub draws this as a picture when you view the file. `"CLASS"` is written in quotes because newer versions of Mermaid (the diagram tool) treat a bare `CLASS` as a reserved word and stop drawing.
 
 ```mermaid
 erDiagram
     ORGANISATION ||--o{ USER : "has admin and teachers"
     TIME_ZONE ||--o{ ORGANISATION : "is the time zone of"
     ORGANISATION ||--o{ STUDENT : "registers"
-    ORGANISATION ||--o{ CLASS : "runs"
+    ORGANISATION ||--o{ "CLASS" : "runs"
     ORGANISATION ||--o{ ENROLMENT : "owns"
     ORGANISATION ||--o{ SESSION : "owns"
     ORGANISATION ||--o{ ATTENDANCE : "owns"
     COUNTRY ||--o{ STUDENT : "is nationality of"
-    USER ||--o{ CLASS : "teaches"
-    USER |o--o{ CLASS : "co-teaches"
-    CLASS ||--o{ ENROLMENT : "has"
+    USER ||--o{ "CLASS" : "teaches"
+    USER |o--o{ "CLASS" : "co-teaches"
+    "CLASS" ||--o{ ENROLMENT : "has"
     STUDENT ||--o{ ENROLMENT : "is enrolled through"
-    CLASS ||--|{ SESSION : "runs on"
+    "CLASS" ||--|{ SESSION : "runs on"
     SESSION ||--o{ ATTENDANCE : "records"
     STUDENT |o--o{ ATTENDANCE : "attends"
     USER |o--o{ ATTENDANCE : "recorded by"
     ORGANISATION ||--o{ AUDIT_LOG : "keeps"
     USER |o--o{ AUDIT_LOG : "did"
     PLATFORM_OWNER |o--o{ AUDIT_LOG : "did"
-    CLASS |o--o{ AUDIT_LOG : "is about"
+    "CLASS" |o--o{ AUDIT_LOG : "is about"
     SESSION |o--o{ AUDIT_LOG : "is about"
     ATTENDANCE |o--o{ AUDIT_LOG : "is about"
     STUDENT |o--o{ AUDIT_LOG : "is about"
@@ -349,7 +353,7 @@ erDiagram
         int id PK
         text name UK "official name, e.g. Europe/Dublin"
     }
-    CLASS {
+    "CLASS" {
         int id PK
         int organisation_id FK
         int teacher_id FK "same organisation as the class"
@@ -431,3 +435,5 @@ Fill this in as you go. It is great material for the "design decisions" section 
 | Date | What I changed | Why (what testing showed me) |
 |---|---|---|
 | 29/11/2026 | Added integer primary key to time_zone table | Table was created without an integer primary key and used the name field. Best practice is to us an integer primary key |
+| 10/12/2026 | Date, time and date-time CHECK rules now use `IS` instead of `=` (migration `005_strict_date_checks.sql`) | `tests/test_constraints.py` showed the database accepted values it could not read as a date, such as `tomorrow`, `2026-13-01` and `9:00`. SQLite treats a CHECK that works out as NULL as passing. Real dates were always stored correctly by the app, so no data was affected |
+| 11/12/2026 | Kept foreign-key checking switched on for every app connection, in one place: the connection listener in `app/extensions.py`. Tests prove it is on (`tests/test_infra.py`) and that every FOREIGN KEY and RESTRICT rule rejects bad data (`tests/test_constraints.py`) | Testing showed that SQLite switches foreign-key checking off on every new connection. On a plain connection, a student whose nationality points at country 999, which does not exist, was accepted, and RESTRICT would not block a delete either. With `PRAGMA foreign_keys = ON` the same row is rejected. A declared rule is not an enforced rule unless every connection switches it on |
