@@ -1,4 +1,4 @@
-# Attendance tracker
+# Presently
 
 Multi-tenant attendance tracker for schools and organisations. Flask + SQLite. Platform owner → one admin per
 organisation → tutors → weekly recurring classes, with optional QR self check-in.
@@ -15,14 +15,20 @@ organisation → tutors → weekly recurring classes, with optional QR self chec
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
-export FLASK_APP=wsgi.py SESSION_COOKIE_SECURE=0 SECRET_KEY=dev DATABASE_PATH=/tmp/dev.db
-flask db upgrade
+export FLASK_APP=wsgi.py SESSION_COOKIE_SECURE=0 SECRET_KEY=dev DATABASE_PATH=app.db
+python tools/migrate.py app.db       # builds/updates the database from the numbered files in schema/
 flask init-platform-owner            # first platform owner (prompts)
 flask seed-demo                      # optional demo data
 flask run
-pytest                               # 83 tests incl. DST 2026–2028
+pytest                               # tests use a temporary database built from schema/, never app.db
 ```
 Then sign in at `/platform/login`, create an organisation, and give the admin the temporary password shown once.
+
+## Database
+- **Built only by the numbered SQL files in `schema/`**, applied in order by `python tools/migrate.py app.db`. There is no Alembic and no `db.create_all()`, because some rules (the session-date triggers, "one active admin", "one open enrolment", same-organisation links) can only be written in SQL.
+- **No `db.py`:** the app reads and writes through SQLAlchemy (Flask-SQLAlchemy), and every connection comes from the `db` object in `app/extensions.py`. Its connection listener runs `PRAGMA foreign_keys = ON` on every new connection, which is the job a `get_connection()` function in `db.py` would otherwise do. Values are always passed as parameters, never glued into SQL.
+- **Data model, rules and delete decisions:** [docs/data-model.md](docs/data-model.md). A one-page picture of it: [docs/data-model.html](docs/data-model.html).
+- **Tests:** `pytest` runs every test. `python -m unittest -v` runs the database rule tests (`tests/test_constraints.py`), which try to put bad data in and check that each rule rejects it.
 
 ## Deploy (Render / Fly / Railway / any Docker PaaS)
 Use the `Dockerfile` (or `Procfile`). Required environment:
@@ -30,7 +36,7 @@ Use the `Dockerfile` (or `Procfile`). Required environment:
 | Variable | Notes |
 |---|---|
 | `SECRET_KEY` | Long random string. Required. |
-| `DATABASE_PATH` | Path **on a persistent volume**, e.g. `/data/attendance.db`. Without a volume the data is lost on every deploy. |
+| `DATABASE_PATH` | Path **on a persistent volume**, e.g. `/data/app.db`. Without a volume the data is lost on every deploy. |
 | `BASE_URL` | Public URL, e.g. `https://attendance.example.com`. Used in the QR code. |
 | `SESSION_COOKIE_SECURE` | Leave at `1` in production (HTTPS). `0` only for local HTTP. |
 | `PRIVACY_NOTICE` | Optional. Replace the placeholder notice shown on the check-in form with your own legal text. |
@@ -56,14 +62,13 @@ limits are kept in memory. Scaling out would need Postgres and a shared limiter 
 The check-in limit is per IP and generous (60/min) because a whole classroom shares one Wi-Fi address.
 
 ### Backups
-Back up the SQLite file (WAL mode: copy with `sqlite3 attendance.db ".backup backup.db"`).
+Back up the SQLite file (WAL mode: copy with `sqlite3 app.db ".backup backup.db"`).
 
 ## Operations (CLI)
 | Command | Purpose |
 |---|---|
 | `flask init-platform-owner` | Create a platform owner. |
 | `flask create-organisation` | Create an organisation + admin without the UI. |
-| `flask delete-organisation <id>` | Permanently delete an organisation and **all** its data (CLI only, asks for the name). |
 | `flask top-up-sessions` | Create upcoming sessions (daily). |
 | `flask seed-demo` | Demo organisation, tutor, students, class. |
 
@@ -74,8 +79,9 @@ Back up the SQLite file (WAL mode: copy with `sqlite3 attendance.db ".backup bac
 - **Schedule changes** affect only future sessions with no attendance. Past sessions are never touched.
 - **Passwords:** argon2. Temporary passwords are shown once on screen; the app sends no email. Users must change
   them at first sign-in.
-- **GDPR:** any tutor or admin can delete a student and all their attendance (confirmation required). The audit log
-  stores only ids and status words, never names or emails. No automatic retention. Replace `PRIVACY_NOTICE`
+- **Nothing is deleted:** students, classes, teachers and organisations are made inactive; enrolments are ended,
+  sessions cancelled, attendance corrected and QR check-ins rejected, so history is kept for reporting. The audit log
+  stores only ids and status words, never names, emails or mobiles. No automatic retention. Replace `PRIVACY_NOTICE`
   with your lawyer-approved text before going live.
 - **Security:** CSRF on all forms, login rate limit, strict CSP (no inline scripts or styles), HttpOnly +
   SameSite cookies, `Secure` in production, tenant checks on every query (other organisations' and other
