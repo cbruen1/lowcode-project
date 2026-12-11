@@ -1,1 +1,1 @@
-web: flask db upgrade && gunicorn wsgi:app --workers 1 --threads 4 --bind 0.0.0.0:${PORT:-8000}
+web: python tools/migrate.py "$DATABASE_PATH" && gunicorn wsgi:app --workers 1 --threads 4 --bind 0.0.0.0:${PORT:-8000}

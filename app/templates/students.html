@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, avatar %}
-{% block title %}Students{% endblock %}
+{% block title %}{{ L.Students }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>Students <span class="muted small">({{ people|length }})</span></h1>
+  <h1>{{ L.Students }} <span class="muted small">({{ people|length }})</span></h1>
   <div class="actions"><a class="btn" href="{{ url_for('tutor.students_import') }}">Import CSV</a></div>
 </div>
 {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
 <div class="dir {{ 'has-selection' if selected }}">
   <div>
     <form method="get" class="searchbar mb4" role="search">
-      <label class="sr-only" for="q">Search students</label>
-      <input id="q" name="q" type="search" value="{{ q }}" placeholder="Search by name or email">
+      <label class="sr-only" for="q">Search {{ L.Students|lower }}</label>
+      <input id="q" name="q" type="search" value="{{ q }}" placeholder="Search by name, email or mobile">
       <button class="btn" type="submit">Search</button>
     </form>
     {% if people %}
@@ -20,43 +20,55 @@
       <div class="tiles">
         {% for st in people %}
         <button class="tile {{ 'selected' if selected and selected.id == st.id }}" type="submit" name="selected" value="{{ st.id }}" {% if selected and selected.id == st.id %}aria-current="true"{% endif %}>
-          {{ avatar(st.name) }}<span class="name">{{ st.name }}</span><span class="sub">{{ st.email }}</span>
+          {{ avatar(st.name) }}<span class="name">{{ st.name }}</span><span class="sub">{{ st.email }}</span>{% if not st.active %}<span class="sub">Inactive</span>{% endif %}
         </button>
         {% endfor %}
       </div>
     </form>
     {% else %}
-      <div class="card empty">{{ 'No students match your search.' if q else 'No students registered yet.' }}</div>
+      <div class="card empty">{{ 'No matches.' if q else 'None registered yet.' }}</div>
     {% endif %}
     <details class="card mt6" {{ 'open' if error }}>
-      <summary><strong>Add a student</strong></summary>
+      <summary><strong>Add a {{ L.Student|lower }}</strong></summary>
       <form method="post" class="mt4">
         {{ csrf() }}
         <div class="row two">
           <div class="field"><label for="name">Full name</label><input id="name" name="name" type="text" required value="{{ request.form.get('name', '') }}"></div>
           <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required value="{{ request.form.get('email', '') }}"></div>
         </div>
-        <div class="field"><label for="nationality">Nationality <span class="muted small">(optional)</span></label><input id="nationality" name="nationality" type="text" maxlength="100" value="{{ request.form.get('nationality', '') }}"></div>
-        <button class="btn primary" type="submit">Add student</button>
+        <div class="row two">
+          <div class="field"><label for="mobile">Mobile</label><input id="mobile" name="mobile" type="tel" required placeholder="+353871234567" value="{{ request.form.get('mobile', '') }}">
+            <div class="hint">With the country code, starting with +.</div></div>
+          {% set nat = request.form.get('nationality', '')|int %}
+          <div class="field"><label for="nationality">Nationality</label>
+            <select id="nationality" name="nationality" required><option value="">Choose…</option>{% for c in countries %}<option value="{{ c.id }}" {{ 'selected' if c.id == nat }}>{{ c.name }}</option>{% endfor %}</select></div>
+        </div>
+        <button class="btn primary" type="submit">Add</button>
       </form>
     </details>
   </div>
   {% if selected %}
-  <aside class="panel" aria-label="Student details">
+  <aside class="panel" aria-label="Details">
     <a class="btn quiet small close" href="{{ url_for('tutor.students', q=q or None) }}">Close</a>
     <div class="avatar big" aria-hidden="true">{{ selected.name|initials }}</div>
     <h2 class="mt3">{{ selected.name }}</h2>
-    <p class="muted">{{ selected.email }}</p>
-    {% if selected.nationality %}<p class="small"><span class="muted">Nationality:</span> {{ selected.nationality }}</p>{% endif %}
+    <p class="muted">{{ selected.email }}<br>{{ selected.mobile }}</p>
+    <p class="small"><span class="muted">Nationality:</span> {{ selected.country.name }}</p>
+    {% if not selected.active %}<p class="small"><strong>Inactive</strong></p>{% endif %}
     <div class="stats">
       <div><strong>{{ detail.present }}</strong><span class="small muted">Present</span></div>
       <div><strong>{{ detail.late }}</strong><span class="small muted">Late</span></div>
       <div><strong>{{ detail.absent }}</strong><span class="small muted">Absent</span></div>
     </div>
-    <h3>Classes</h3>
+    {% if detail.excused %}<p class="small muted">Excused: {{ detail.excused }}</p>{% endif %}
+    <h3>{{ L.Classes }}</h3>
     {% if detail.classes %}<ul class="list flush-list">{% for c in detail.classes %}<li><a href="{{ url_for('tutor.class_detail', class_id=c.id) }}">{{ c.name }}</a></li>{% endfor %}</ul>
-    {% else %}<p class="muted small">Not enrolled in any of your classes.</p>{% endif %}
-    <p class="mt4"><a class="btn danger block" href="{{ url_for('tutor.student_delete', student_id=selected.id) }}">Delete student data…</a></p>
+    {% else %}<p class="muted small">Not enrolled in any of your {{ L.Classes|lower }}.</p>{% endif %}
+    {% if selected.active %}
+    <p class="mt4"><a class="btn danger block" href="{{ url_for('tutor.student_deactivate', student_id=selected.id) }}">Make inactive…</a></p>
+    {% else %}
+    <form class="mt4" method="post" action="{{ url_for('tutor.student_reactivate', student_id=selected.id) }}">{{ csrf() }}<button class="btn block" type="submit">Make active again</button></form>
+    {% endif %}
   </aside>
   {% endif %}
 </div>

@@ -84,8 +84,8 @@ textarea { min-height: 120px; }
 .chip.present { background: var(--present-bg); color: var(--present-ink); }
 .chip.late { background: var(--late-bg); color: var(--late-ink); }
 .chip.absent { background: var(--absent-bg); color: var(--absent-ink); }
-.chip.pending, .chip.scheduled, .chip.neutral { background: var(--pending-bg); color: var(--pending-ink); }
-.chip.cancelled { background: var(--absent-bg); color: var(--absent-ink); }
+.chip.pending, .chip.scheduled, .chip.neutral, .chip.excused { background: var(--pending-bg); color: var(--pending-ink); }
+.chip.cancelled, .chip.rejected { background: var(--absent-bg); color: var(--absent-ink); }
 
 /* tables (cards on phone) */
 .table { width: 100%; border-collapse: collapse; }
@@ -120,12 +120,13 @@ button.tile:hover { background: var(--mist); }
 .att-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r3); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s3); }
 .att-tile header { display: flex; align-items: center; gap: var(--s3); }
 .att-tile .name { font-weight: 500; overflow-wrap: anywhere; flex: 1; }
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s1); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s1); }
 .seg button { min-height: var(--touch); border: 1px solid var(--line-control); background: var(--surface); border-radius: var(--r1); font: inherit; cursor: pointer; color: var(--ink); }
 .seg button:hover { background: var(--mist); }
 .seg button.on.present { background: var(--present-bg); color: var(--present-ink); border-color: var(--present-ink); font-weight: 600; }
 .seg button.on.late { background: var(--late-bg); color: var(--late-ink); border-color: var(--late-ink); font-weight: 600; }
 .seg button.on.absent { background: var(--absent-bg); color: var(--absent-ink); border-color: var(--absent-ink); font-weight: 600; }
+.seg button.on.excused { background: var(--pending-bg); color: var(--pending-ink); border-color: var(--pending-ink); font-weight: 600; }
 .att-tile .clear { align-self: flex-end; }
 .summary { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s4); }
 

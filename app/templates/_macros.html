@@ -2,6 +2,7 @@
 
 {% macro chip(status) -%}
 {%- set meta = {'present': ('✓','Present'), 'late': ('◷','Late'), 'absent': ('✕','Absent'),
+                'excused': ('○','Excused'), 'rejected': ('⊘','Rejected'),
                 'pending': ('–','Not recorded'), 'scheduled': ('○','Scheduled'), 'cancelled': ('✕','Cancelled')} -%}
 {%- set m = meta.get(status, ('–', status|capitalize)) -%}
 <span class="chip {{ status }}"><span aria-hidden="true">{{ m[0] }}</span>{{ m[1] }}</span>

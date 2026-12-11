@@ -31,26 +31,34 @@
   {{ chip('present') }} <strong>{{ counts.present }}</strong>
   {{ chip('late') }} <strong>{{ counts.late }}</strong>
   {{ chip('absent') }} <strong>{{ counts.absent }}</strong>
+  {{ chip('excused') }} <strong>{{ counts.excused }}</strong>
   {{ chip('pending') }} <strong>{{ counts.pending }}</strong>
 </div>
 
 {% if review %}
 <section class="card mb4" aria-labelledby="rev-h">
   <h2 id="rev-h">Needs your review ({{ review|length }})</h2>
-  <p class="muted small">These people checked in themselves but aren't enrolled in this class, or their email isn't registered.</p>
+  <p class="muted small">These people checked in themselves but aren't enrolled, or their mobile number isn't registered. Accept to enrol them, or reject (the record is kept).</p>
   <ul class="list flush-list">
     {% for a in review %}<li>
-      <span><strong>{{ a.submitted_name }}</strong><br><span class="muted small">{{ a.submitted_email }}</span></span>
+      <span><strong>{{ a.submitted_name }}</strong><br><span class="muted small">{{ a.submitted_mobile }}{% if a.student %} · registered as {{ a.student.name }}{% else %} · not registered{% endif %}</span></span>
       <span class="pill-row">{{ chip(a.status) }}
-      <form class="inline" method="post" action="{{ url_for('tutor.session_resolve', session_id=s.id, att_id=a.id) }}">{{ csrf() }}<button class="btn small" type="submit">Enrol in class</button></form></span>
+      <form class="inline" method="post" action="{{ url_for('tutor.session_resolve', session_id=s.id, att_id=a.id) }}">{{ csrf() }}
+        {% if not a.student %}
+        <label class="sr-only" for="em{{ a.id }}">Email</label><input id="em{{ a.id }}" name="email" type="email" required placeholder="Email">
+        <label class="sr-only" for="na{{ a.id }}">Nationality</label><select id="na{{ a.id }}" name="nationality" required><option value="">Nationality…</option>{% for c in countries %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+        {% endif %}
+        <button class="btn small" type="submit">Accept and enrol</button></form>
+      <form class="inline" method="post" action="{{ url_for('tutor.session_reject', session_id=s.id, att_id=a.id) }}">{{ csrf() }}<button class="btn quiet small" type="submit">Reject</button></form></span>
     </li>{% endfor %}
   </ul>
 </section>
 {% endif %}
+{% if rejected %}<p class="muted small">{{ rejected|length }} rejected check-in{{ '' if rejected|length == 1 else 's' }} (kept for the record).</p>{% endif %}
 
 {% if students %}
 <div class="tiles wide">
-  {% for st in students %}{% set a = att.get(st.id) %}{% set cur = a.status if a else 'pending' %}
+  {% for st in students %}{% set a = att.get(st.id) %}{% set cur = a.status if a and a.status != 'rejected' else 'pending' %}
   <article class="att-tile" id="st{{ st.id }}">
     <header>{{ avatar(st.name) }}<span class="name">{{ st.name }}</span></header>
     <div>{{ chip(cur) }}{% if a and a.source == 'self' %} <span class="muted small">self check-in</span>{% endif %}</div>
@@ -58,30 +66,29 @@
     <form method="post" action="{{ url_for('tutor.session_mark', session_id=s.id) }}">
       {{ csrf() }}<input type="hidden" name="student_id" value="{{ st.id }}">
       <div class="seg" role="group" aria-label="Attendance for {{ st.name }}">
-        <button type="submit" name="status" value="present" class="{{ 'on present' if cur == 'present' }}" {% if cur == 'present' %}aria-pressed="true"{% endif %}>Present</button>
-        <button type="submit" name="status" value="late" class="{{ 'on late' if cur == 'late' }}" {% if cur == 'late' %}aria-pressed="true"{% endif %}>Late</button>
-        <button type="submit" name="status" value="absent" class="{{ 'on absent' if cur == 'absent' }}" {% if cur == 'absent' %}aria-pressed="true"{% endif %}>Absent</button>
+        {% for value, label in [('present', 'Present'), ('late', 'Late'), ('absent', 'Absent'), ('excused', 'Excused')] %}
+        <button type="submit" name="status" value="{{ value }}" class="{{ 'on ' ~ value if cur == value }}" {% if cur == value %}aria-pressed="true"{% endif %}>{{ label }}</button>
+        {% endfor %}
       </div>
-      {% if a %}<button class="btn quiet small clear" type="submit" name="status" value="none">Clear</button>{% endif %}
     </form>
     {% endif %}
   </article>
   {% endfor %}
 </div>
 {% else %}
-<div class="card empty"><p>No students are enrolled in this class yet.</p><a class="btn" href="{{ url_for('tutor.class_detail', class_id=cls.id) }}#roster">Add students</a></div>
+<div class="card empty"><p>No {{ L.Students|lower }} are enrolled yet.</p><a class="btn" href="{{ url_for('tutor.class_detail', class_id=cls.id) }}#roster">Add {{ L.Students|lower }}</a></div>
 {% endif %}
 
 {% if s.status == 'scheduled' and not in_future and others %}
 <section class="card mt6">
-  <h2>Add a student who isn't enrolled</h2>
+  <h2>Add a {{ L.Student|lower }} who isn't enrolled</h2>
   <form method="post" action="{{ url_for('tutor.session_add', session_id=s.id) }}" class="searchbar">
     {{ csrf() }}
-    <label class="sr-only" for="add_student">Student</label>
+    <label class="sr-only" for="add_student">{{ L.Student }}</label>
     <select id="add_student" name="student_id">{% for st in others %}<option value="{{ st.id }}">{{ st.name }} ({{ st.email }})</option>{% endfor %}</select>
     <button class="btn" type="submit">Add as present</button>
   </form>
-  <p class="muted small mt2">Adding a student also enrols them in this class.</p>
+  <p class="muted small mt2">Adding them also enrols them.</p>
 </section>
 {% endif %}
 </div>

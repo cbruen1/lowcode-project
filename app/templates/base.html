@@ -19,10 +19,10 @@
       {% if current_user.kind == 'platform' %}
         {% set links = [('platform.index', 'Organisations', ep.startswith('platform.'))] %}
       {% else %}
-        {% set links = [('tutor.classes', 'Classes', ep.startswith('tutor.class') or ep.startswith('tutor.session')),
-                        ('tutor.students', 'Students', ep.startswith('tutor.student')),
+        {% set links = [('tutor.classes', L.Classes, ep.startswith('tutor.class') or ep.startswith('tutor.session')),
+                        ('tutor.students', L.Students, ep.startswith('tutor.student')),
                         ('tutor.audit_log', 'Audit log', ep == 'tutor.audit_log')] %}
-        {% if current_user.is_admin %}{% set links = links + [('admin.tutors', 'Tutors', ep.startswith('admin.'))] %}{% endif %}
+        {% if current_user.is_admin %}{% set links = links + [('admin.teachers', L.Teachers, ep.startswith('admin.'))] %}{% endif %}
       {% endif %}
       <nav class="nav-links" aria-label="Main">
         {% for endpoint, label, active in links %}<a href="{{ url_for(endpoint) }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}

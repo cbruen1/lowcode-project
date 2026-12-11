@@ -10,7 +10,8 @@ services:
       BASE_URL: ${BASE_URL:-http://localhost:8000}
       # 0 = allow login over plain http://localhost. Use 1 behind HTTPS in production.
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-0}
-      DATABASE_PATH: /data/attendance.db
+      # Built by tools/migrate.py from schema/. The old app's /data/attendance.db is left in the volume as a backup.
+      DATABASE_PATH: /data/app.db
       PRIVACY_NOTICE: ${PRIVACY_NOTICE:-}
     volumes:
       - attendance-data:/data   # keeps the SQLite database between restarts

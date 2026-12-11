@@ -3,10 +3,11 @@ from pathlib import Path
 
 from flask import Flask, redirect, render_template, request, url_for
 from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import Config
-from .extensions import csrf, db, limiter, login_manager, migrate
+from .extensions import csrf, db, limiter, login_manager
 
 
 def create_app(config=None):
@@ -18,8 +19,8 @@ def create_app(config=None):
         Path(app.config["DATABASE_PATH"]).parent.mkdir(parents=True, exist_ok=True)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
+    # The tables are built by schema/*.sql (python tools/migrate.py app.db), never by SQLAlchemy.
     db.init_app(app)
-    migrate.init_app(app, db, render_as_batch=True)
     csrf.init_app(app)
     limiter.init_app(app)
     login_manager.init_app(app)
@@ -49,7 +50,24 @@ def register_helpers(app):
         parts = [p for p in (name or "").split() if p]
         return ("".join(p[0] for p in parts[:2])).upper() or "?"
 
-    app.jinja_env.globals["WEEKDAYS"] = WEEKDAYS
+    app.jinja_env.globals["WEEKDAYS"] = WEEKDAYS  # WEEKDAYS[0] is Monday; class.weekday 1 is Monday
+
+    @app.context_processor
+    def organisation_labels():
+        """L.Class, L.Students ... : the signed-in organisation's own words for its entities."""
+        from .services import labels_for
+        org = current_user.organisation if (current_user.is_authenticated
+                                            and current_user.kind == "user") else None
+        return {"L": labels_for(org)}
+
+    @app.errorhandler(IntegrityError)
+    def database_said_no(error):
+        """Safety net: forms catch database rejections themselves; anything missed gets a
+        friendly page instead of a crash."""
+        from .services import friendly_error
+        db.session.rollback()
+        return render_template("error.html", code=400, title="Couldn't save that",
+                               message=friendly_error(error)), 400
 
     @app.before_request
     def force_password_change():
