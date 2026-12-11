@@ -9,8 +9,7 @@ Every agent fills the gaps in your instructions with its own choices, and usuall
 ## The prompt
 
 ```text
-Do not change any files. Look back over everything you have done in this conversation and
-in this project today.
+Do not change any files. Look back over everything you have done in this conversation and in this project.
 
 List every decision you made that I did not explicitly specify. Include names you chose,
 data types, limits, default values, delete behaviour (ON DELETE), error handling, libraries,

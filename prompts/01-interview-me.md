@@ -1,21 +1,15 @@
-# Prompt 01: Interview me about my data
+You are helping me design the data model for my app. I am not a professional developer. Read AGENTS.md first.
 
-**When:** Lab 1, after your paper sketch. **Writes code?** No.
+My app: 
+Presently ia a multi-tenant attendance tracker for charity schools and NGO type organisations. It records attendance at classes or other events. The app is designed to be flexible and allow for different types of organisation. Some will be charity schools that record student attendance, others will be NGOs that record meeting or event attendance. For this reason a class / teacher / student can also be referred to as event / organiser / attendee. When the platform owner creates an organisation, have fields that allow for storing class / teacher / student entity labels i.e. how an organisation refers to their entities. These labels will be displayed when in use by specific organisations. 
 
-## Why this prompt is shaped like this
-
-Remember the four levers from Session 2: **specificity, constraints, context, iteration**. This prompt leans on **context** (the agent reads your AGENTS.md and your description of the app) and **constraints** ("write NO code", "one question at a time", "do not decide anything for me"). It also turns **iteration** into a conversation: the agent asks, you answer, and the design improves one question at a time. You are the expert on your business and the agent is not, so it asks and you decide. If it jumps ahead and writes SQL, that is context drift: reply "Stop. No code yet. Back to questions."
-
-## The prompt
-
-Copy everything in the box. Replace the [PLACEHOLDERS] first.
-
-```text
-You are helping me design the data model for my app. I am not a professional developer.
-Read AGENTS.md first.
-
-My app: [ONE OR TWO SENTENCES: WHAT IT DOES AND WHO USES IT]
-My paper sketch has these things in it: [LIST THE BOXES ON YOUR SKETCH, e.g. member, equipment, loan]
+My paper sketch has these things in it: 
+- Platform Owner: the owner of the platform that creates and manages organisations
+- Organisation: the organisation whose attendance at classes (or events) is being recorded. 
+- Admin: the administrator of an organisation.
+- Teacher: the teacher teaching the class (or organiser hosting the event). 
+- Student: student (or attendee) that attands the class (or event).
+- Class: a one off or a weekly class (or event) for which attendance is recorded. 
 
 Interview me about my data. Rules:
 - Ask ONE question at a time and wait for my answer.
@@ -31,13 +25,3 @@ When the interview is finished, draft docs/data-model.md using the template alre
 file. Fill in the tables, the relationships, the delete rule section (with MY reason in my
 words) and a Mermaid erDiagram. Mark anything you guessed with "(GUESS: please check)".
 Then list any decision you made that I did not specify.
-```
-
-## After it answers
-
-Open `docs/data-model.md` and correct it yourself. Delete every "(GUESS: please check)" by either fixing it or confirming it. **The delete rule must be your decision.** Then commit:
-
-```text
-git add docs/data-model.md
-git commit -m "Add data model (written before generating the schema)"
-```

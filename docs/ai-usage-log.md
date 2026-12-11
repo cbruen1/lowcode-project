@@ -38,7 +38,7 @@ Copy the block below for each entry.
 
 - **Date:** 2026-11-19
 - **Tool:** Claude Opus 5.5
-- **Task (why I used AI here):** turning my finished `docs/data-model.md` into SQL. I had already decided the tables and the delete rule myself; typing CREATE TABLE statements is the kind of mechanical job AI is good at.
+- **Task (why I used AI here):** turning my finished `docs/data-model.md` into SQL. 
 - **Prompt (verbatim):**
 
 ```text
@@ -71,12 +71,11 @@ Then list any decision you made that I did not specify.
     the four trigger error messages
 - Plain INTEGER PRIMARY KEY: I didn't use AUTOINCREMENT, which isn't needed since rows are never deleted.
 - No STRICT tables: SQLite will still accept, for example, text in a number column wherever no CHECK rule catches it.
-- No country or time zone rows: your model says both lists are filled when the database is created, but you asked for tables, fields and rules only. Filling them would normally be a separate file (for example 002_countries.sql and 003_time_zones.sql). Do you want me to make those?
 - Upper and lower case in names: the organisation name rule only treats A–Z as the same in upper and lower case, not accented letters.
 - Error messages: SQLite's error text includes my comments (you can see this in the test output). Prompt 03's friendly messages should hide this from users.
 - **Commit:** `Add initial schema from data model (delete rule: RESTRICT)`
 
-### Entry [2]: Add unique id field to time_zone table that was previously omitted.
+### Entry 2: Add unique id field to time_zone table that was previously omitted.
 
 - **Date:** 2026-11-29
 - **Tool:** Claude Opus 5.5
@@ -95,3 +94,35 @@ Then list any decision you made that I did not specify.
   - Which files to commit: I left out README.md and prompts/01-interview-me.md, because they hold your own edits that aren't part of this change.
   - Commit message: the wording is mine. I included the AGENTS.md SQLAlchemy decision in the same commit, because it was in the same file.
 - **Commit:** `Give time_zone an integer id and link organisation to it`
+
+### Entry 3: Rewrite the app code to work with the new database schema
+
+- **Date:** 2026-12-05
+- **Tool:** Claude Opus 5.5
+- **Task (why I used AI here):** This is the kind of task AI is very well suited for
+- **Prompt (verbatim):**
+
+  ```text
+It's now time to update my app to work with the new database structure. Read AGENTS.md, docs/data-model.md and schema/001_initial.sql along with the other database migration files. Then look at how my app currently works, and make all the required changes to get my app working with the new database structure:
+1. Create db.py with a get_connection() function that opens the database file (path from the environment variable DATABASE_PATH, default app.db), sets row_factory to sqlite3.Row, and runs PRAGMA foreign_keys = ON. Every database access in the app must use this function. Determine if this is a feasible approach with the existing app code. If not then say why.
+2. In db.py, write simple functions to create, read, list, update and delete all the entities in the app. 
+   Use ? placeholders for every value, e.g. conn.execute("SELECT * FROM loan WHERE id = ?", (loan_id,))
+   Never build SQL with f-strings, .format(), % or +.
+3. When something is not found, the function returns None and the route returns a 404 page.
+4. When the database rejects data (sqlite3.IntegrityError), show a friendly message on the
+   form instead of crashing.
+5. Remove any Python lists or dictionaries that were holding app data.
+6. Do not create or change tables: the schema is managed by tools/migrate.py.
+7. Do not rewrite files or features I did not mention. Do not add new libraries unless they are specifically required. Ask me first.
+8. Update all tests and make sure the tests pass when all the changes have been made.
+
+When you are done, list every file you changed and what you changed in each, in plain English.
+Then list any decision you made that I did not specify.
+  ```
+
+- **What it produced:** A full rewrite of the existing code to reflect the new database structure. 
+- **Decision:** Accepted / Modified / Rejected
+- **Why:** [what made you accept, change or throw it away]
+- **What I checked:** [how you verified it: read it field by field, ran tools/check_db.py, ran the tests, restarted the app ...]
+- **Decisions the AI made that I did not specify:** [paste the answer to prompt 05, or "none"]
+- **Commit:** [the commit message or hash where this landed]
